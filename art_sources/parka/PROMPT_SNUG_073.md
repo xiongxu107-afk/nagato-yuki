@@ -1,0 +1,11 @@
+# v0.7.3 snug hood opening
+
+Built-in image_gen edit of connected_front_side.png. Saved as connected_front_side_snug.png. The original atlas is retained for history. The body component deliberately omits the separately animated long sleeves; the assembled game character keeps the complete original coat sleeves and fur cuffs.
+
+## Prompt
+
++Precise production sprite edit. Image 1 is the two-cell garment texture atlas to edit. Image 2 shows the assembled original character ONLY as a placement reference: leave the character's face and hair untouched; do not draw any character into image 1. Keep the EXACT current exterior hood silhouette, tall crown, coat shape, pockets, collar-to-placket continuity, painted texture, palette and positions in both cells. Fix only the clearance at the INSIDE TOP of each raised hood: extend the upper cream fur inward/downward into the head opening by a modest amount (roughly 30 to 45 source pixels at the crown), smoothly tapering the added thickness away along the sides, so the rim will rest close to the original hair instead of leaving an air gap. In the right-facing SIDE cell, extend the inner fur and olive lining under the brim to close the wedge-shaped empty clearance above the original hair; use a naturally curved inner edge, not a straight horizontal slab. No change to the outer silhouette or hood height; no scaling of face/hair. Keep the lower 2/3 of the face openings transparent to show the original head, keep the upper band thick soft cream fur and subtle olive inner lining. No new collar or detached bottom edge. Keep all torso artwork and the summer uniform unchanged. Keep this as the same two-cell body-component atlas, without painted arms: existing long sleeves are separate animated components and must not be baked into these torso textures. Genuine alpha background and hollow face openings; no white or checkerboard fill, no text.
+
+## Fitting
+
+Only the head opening's upper rim is filled inward; exterior bounds, original portrait scale/position, continuous neckline and rear panel remain. The side lining is fitted behind the original hair crown to fill the transparent slit below the brim. No clearance is deliberately reserved above the hair. The original portrait pixels remain in use; no character redraw or head enlargement.

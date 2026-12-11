@@ -64,3 +64,8 @@ Next art revision: remove the closed heavy lower outline that makes the front/si
 ## v0.7.2 continuous front and side panels
 
 Built-in image_gen redrew the raised hood together with the coat front/side as one connected sleeveless panel, using the inspected parka neckline references. Final production atlas is connected_front_side.png; full initial prompt and targeted refinement notes are in PROMPT_CONNECTED_072.md. parka_art.py fits this atlas to torso_hood_up and composites the original unmodified head pixel art into the opening on that same transform, eliminating relative head/hood bob that changed the crown gap during running. The separate raised headbase symbols are transparent. Hood-down, original character build, sleeves/hands, mannequin display and rear raised panel were compared with v0.7.1 and preserved. Idle three-view and native run-loop keyframes rendered; no graphical client review this round.
+
+
+## v0.7.3 snug opening
+
+User withdrew the crown-clearance requirement and asked to preserve the v0.7.2 exterior silhouette while filling the gap. Built-in image_gen thickened the upper inner fur; final sibling atlas connected_front_side_snug.png, prompt in PROMPT_SNUG_073.md. Side lining is fitted beneath the brim behind the unchanged original crown. Existing long sleeves and cuffs are separate animated sprites and were checked in the assembled native run_loop pose. Original character build and 492 preserved garment frames verified, including sleeves/hands, hood-down version and rear panel. Static three-view and assembled long-sleeve pose renders inspected; graphical client not launched.
