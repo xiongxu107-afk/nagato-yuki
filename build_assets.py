@@ -239,7 +239,7 @@ def art_for(sym,num,sprite,bounds,style):
         bottom=12+(8 if num==4 else 0)
         bounds=(center-width/2,y,center+width/2,bottom)
         if style in ('hat','glasses','parka'):
-            art,delta=parka_art.hood(art,num) if style=='parka' else headgear(art,style,num)
+            art,delta=parka_art.hood(art,num,bounds) if style=='parka' else headgear(art,style,num)
             bounds=tuple(v+d for v,d in zip(bounds,delta))
         return art,bounds
     if sym=='SWAP_ICON':

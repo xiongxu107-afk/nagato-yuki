@@ -112,6 +112,8 @@ def body(number, hood_up=False):
     bounds=((-48,-102,48,26),(-43,-102,30,26),(-49,-102,49,26))[view]
     image=torso_panel(view,hood_up).copy()
     image=image.resize((round((bounds[2]-bounds[0])*2),256),Image.Resampling.LANCZOS)
+    if hood_up and view != 2:
+        return connected_panel(view)[0], CONNECTED_BOUNDS[view]
     if hood_up:
         # The raised hood covers the neck. Remove the standing collar above
         # its attachment seam so it cannot draw across the back of the hood.
@@ -205,55 +207,86 @@ def hood_panel(view):
     return panel.crop(bounds)
 
 
-def hood(head, direction):
-    view=1 if direction==1 else 2 if direction==2 else 0
-    if view==2:
-        # The rear shell is joined to the coat's torso symbol as one piece.
-        return Image.new('RGBA',(1,1)),(0,0,1,1)
-    w,h=head.size
-    pad,top,bottom=0,(76 if view==0 else 64),10
-    width,height=w+pad*2,h+top+bottom
-    layer=hood_panel(view).resize((width,height),Image.Resampling.LANCZOS)
-    if view!=2:
-        # Gather the hood's lower cloth into the coat neckline, instead of
-        # leaving the front tabs hanging outside the shoulders.
-        center=width*(.72 if view==1 else .5)
-        mesh=[]
-        def source_edges(row):
-            t=np.clip((row/height-.65)/.35,0,1)
-            scale=1-(.35 if view==1 else .45)*t*t*(3-2*t)
-            return center-center/scale, center+(width-center)/scale
-        for y in range(0,height,4):
-            end=min(y+4,height)
-            left0,right0=source_edges(y)
-            left1,right1=source_edges(end)
-            mesh.append(((0,y,width,end),(left0,y,left1,end,right1,end,right0,y)))
-        layer=layer.transform((width,height),Image.Transform.MESH,mesh,Image.Resampling.BICUBIC)
-    out=Image.new('RGBA',(width,height))
-    # A narrow, dark lining behind the unchanged hair makes the crown clearance
-    # read as space inside a hood rather than a transparent hole to the world.
-    shell_alpha=np.asarray(layer.getchannel('A'))
-    lining=Image.new('RGBA',(width,height))
-    lining_pixels=np.asarray(lining).copy()
-    for row in range(min(height, top + 40)):
-        occupied=np.flatnonzero(shell_alpha[row]>32)
+CONNECTED_BOUNDS = ((-118,-306,102,26),(-118,-306,102,26))
+
+@lru_cache(maxsize=2)
+def connected_panel(view):
+    source=Image.open(Path(__file__).parent/'art_sources/parka/connected_front_side.png').convert('RGBA')
+    panel=source.crop((view*source.width//2,0,(view+1)*source.width//2,source.height))
+    panel=panel.crop(panel.getchannel('A').point(lambda a:255 if a>24 else 0).getbbox())
+    width,height=440,664
+    split=492
+    source_split=panel.height*.55
+    mesh=[]
+    for y in range(0,height,4):
+        end=min(y+4,height)
+        def edges(row):
+            if row<=split:
+                sy=row/split*source_split
+            else:
+                sy=source_split+(row-split)/(height-split)*(panel.height-source_split)
+            t=np.clip((row-350)/150,0,1)
+            factor=1-.40*t*t*(3-2*t)
+            center=panel.width*.5
+            half=panel.width*.5/factor
+            return center-half,sy,center+half
+        l0,y0,r0=edges(y);l1,y1,r1=edges(end)
+        mesh.append(((0,y,width,end),(l0,y0,l1,y1,r1,y1,r0,y0)))
+    shell=panel.transform((width,height),Image.Transform.MESH,mesh,Image.Resampling.BICUBIC)
+    # Keep the unpainted opening as a mask for the original head.
+    alpha=np.asarray(shell.getchannel('A')).copy()
+    if view==0:
+        lining=shell.copy()
+        ImageDraw.floodfill(lining,(width//2,200),(37,43,29,255),thresh=4)
+        shell=lining
+    # Keep the unchanged original portrait inside the same torso transform as
+    # its connected hood, so running cannot change the crown clearance.
+    portrait, head_bounds = original_head(view)
+    x,y,r,b = head_bounds
+    left,top,right,bottom = CONNECTED_BOUNDS[view]
+    dx,dy=((1.3,-75.15),(11.4,-77.05))[view]
+    portrait=portrait.resize((round((r-x)*2),round((b-y)*2)),Image.Resampling.LANCZOS)
+    px,py=round((x+dx-left)*2),round((y+dy-top)*2)
+    yy,xx=np.mgrid[:portrait.height,:portrait.width]
+    sx,sy=xx+px,yy+py
+    valid=(sx>=0)&(sx<width)&(sy>=0)&(sy<500)
+    sample=alpha[np.clip(sy,0,height-1),np.clip(sx,0,width-1)]
+    envelope=np.zeros_like(alpha,dtype=bool)
+    for row,line in enumerate(alpha):
+        occupied=np.flatnonzero(line>32)
         if occupied.size:
-            lining_pixels[row,occupied[0]:occupied[-1]+1]=(42,47,32,255)
-    out.alpha_composite(Image.fromarray(lining_pixels))
-    if view!=2:
-        out.alpha_composite(head,(pad,top))
-        # Tuck rear hair into the fitted hood without changing the face.
-        shell_alpha=np.asarray(layer.getchannel('A'))
-        envelope=np.zeros((height,width),dtype='uint8')
-        for y,row in enumerate(shell_alpha):
-            occupied=np.flatnonzero(row>32)
-            if occupied.size:
-                right=width if view==1 else occupied[-1]+1
-                envelope[y,occupied[0]:right]=255
-        alpha=np.asarray(out.getchannel('A')).astype('uint16')
-        out.putalpha(Image.fromarray((alpha*envelope//255).astype('uint8')))
-    out.alpha_composite(layer)
-    return out,(-pad,-top,pad,bottom)
+            end=width if view==1 else occupied[-1]+1
+            envelope[row,occupied[0]:end]=True
+    inside=envelope[np.clip(sy,0,height-1),np.clip(sx,0,width-1)]
+    allowed=(sample<128)&valid&inside
+    # Side profile may extend beyond the open front edge of the garment.
+    if view==1: allowed |= (sx>=width)&(sy>=0)&(sy<500)
+    portrait.putalpha(Image.fromarray((np.asarray(portrait.getchannel('A'))*allowed).astype('uint8')))
+    shell.alpha_composite(portrait,(px,py))
+    return shell,alpha
+
+
+@lru_cache(maxsize=2)
+def original_head(view):
+    from zipfile import ZipFile
+    from struct import unpack
+    from inspect_assets import read_build
+    with ZipFile(Path(__file__).parent/'nagato_yuki/anim/nagato_yuki.zip') as archive:
+        symbols,verts,names=read_build(archive.read('build.bin'))
+        data=archive.read(names[0])
+    width,height=unpack('<HH',data[8:12])
+    atlas=Image.frombytes('RGBa',(width,height),data[18:]).convert('RGBA').transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    frame=next(frame for frame in symbols['headbase'][1] if frame[0]==view)
+    _,_,x,y,w,h,start,count=frame
+    vs=verts[start:start+count]
+    us=[v[3] for v in vs];ts=[v[4] for v in vs]
+    box=(round(min(us)*width),round((1-max(ts))*height),round(max(us)*width),round((1-min(ts))*height))
+    return atlas.crop(box),(x-w/2,y-h/2,x+w/2,y+h/2)
+
+
+def hood(head, direction, bounds=None):
+    # The portrait and connected hood are already composed into torso_hood_up.
+    return Image.new('RGBA',(1,1)),(0,0,1,1)
 
 
 def icon():

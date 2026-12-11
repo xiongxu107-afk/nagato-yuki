@@ -3,7 +3,7 @@ description = [[来自文艺部的长门有希。可制作冬季外套、魔法�
 生命 125　饥饿 150　理智 220
 能阅读薇克巴顿的书籍，也能制作《长门有希的消失》。按 R 消耗一半理智上限，开启 60 秒阈值空间。]]
 author = "Nagato Yuki fan mod"
-version = "0.7.1"
+version = "0.7.2"
 api_version = 10
 
 dst_compatible = true

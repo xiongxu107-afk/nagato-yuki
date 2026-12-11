@@ -59,3 +59,8 @@ User rejected the front/side hood-to-coat transition after v0.7.1. Reference bro
 - AL-1 hood shoulder assembly, side photograph from Standard & Strange: https://standardandstrange.com/cdn/shop/files/RMC-AL-1-HOOD_PARKA-Olive_ONBODY-28.jpg?v=1709342696&width=1280 . This is a hood/shoulder assembly, not a full coat; use only the nape-to-shoulder cloth direction as a construction reference.
 
 Next art revision: remove the closed heavy lower outline that makes the front/side hood read as a separate hat; integrate the lower hood sides with the coat opening and shoulder/nape using an overlapping cloth junction and coherent seam/fold directions. Preserve the requested small crown clearance, original face/hair placement and hood-down version. Do not treat additional global height stretching as a neckline fix. Photo references are for visual study only, not texture imports.
+
+
+## v0.7.2 continuous front and side panels
+
+Built-in image_gen redrew the raised hood together with the coat front/side as one connected sleeveless panel, using the inspected parka neckline references. Final production atlas is connected_front_side.png; full initial prompt and targeted refinement notes are in PROMPT_CONNECTED_072.md. parka_art.py fits this atlas to torso_hood_up and composites the original unmodified head pixel art into the opening on that same transform, eliminating relative head/hood bob that changed the crown gap during running. The separate raised headbase symbols are transparent. Hood-down, original character build, sleeves/hands, mannequin display and rear raised panel were compared with v0.7.1 and preserved. Idle three-view and native run-loop keyframes rendered; no graphical client review this round.
