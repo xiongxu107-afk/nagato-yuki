@@ -1,6 +1,8 @@
 PrefabFiles = {
     "nagato_yuki", "nagato_yuki_none", "nagato_outfits",
     "nagato_guitar", "nagato_flower_tea", "nagato_disappearance", "nagato_star_bolt",
+    "nagato_return_bookmark",
+    "nagato_parka_hood",
 }
 
 Assets = {
@@ -62,7 +64,7 @@ STRINGS.CHARACTERS.NAGATO_YUKI = speech
 
 local Ingredient = GLOBAL.Ingredient
 local TECH = GLOBAL.TECH
-local function AddCharacterItem(id, name, description, inspect, ingredients, tech, filter)
+local function AddCharacterItem(id, name, description, inspect, ingredients, tech, filter, placer)
     local key = string.upper(id)
     STRINGS.NAMES[key] = name
     STRINGS.RECIPE_DESC[key] = description
@@ -74,12 +76,21 @@ local function AddCharacterItem(id, name, description, inspect, ingredients, tec
         builder_tag = "nagato_outfit_user",
         atlas = atlas,
         image = id .. ".tex",
+        placer = placer,
+        min_spacing = placer ~= nil and 1.5 or nil,
     }, { "CHARACTER", filter or "CLOTHING" })
 end
 
 AddCharacterItem("nagato_winter_coat", "冬季制服外套", "看起来薄但是意外暖和", "以前给某人披过......", {
     Ingredient("beefalowool", 4), Ingredient("heatrock", 1), Ingredient("silk", 4), Ingredient("petals", 4),
 }, TECH.SCIENCE_ONE)
+
+AddCharacterItem("nagato_green_parka", "绿色连帽棉大衣", "十分保暖的普通大衣", "有某人的余温", {
+    Ingredient("beefalowool", 8), Ingredient("silk", 4),
+}, TECH.SCIENCE_ONE)
+STRINGS.NAMES.NAGATO_PARKA_HOOD = "棉大衣帽兜"
+speech.DESCRIBE.NAGATO_PARKA_HOOD = "有某人的余温"
+STRINGS.CHARACTERS.GENERIC.DESCRIBE.NAGATO_PARKA_HOOD = "有某人的余温"
 
 AddCharacterItem("nagato_witch_cloak", "邪恶魔法师披风", "演出用披风", "电影用服装", {
     Ingredient("tentaclespots", 2), Ingredient("silk", 2),
@@ -105,6 +116,12 @@ AddCharacterItem("nagato_guitar", "长门的电吉他", "GOD KNOWS", "北高祭.
 AddCharacterItem("nagato_bookmark", "书签", "好像并不普通", "上次读到了这里", {
     Ingredient("papyrus", 1), Ingredient("silk", 1),
 }, TECH.SCIENCE_ONE, "REFINE")
+AddCharacterItem("nagato_literature_bookcase", "文学部书柜", "归还书签的传送锚点", "书的顺序没有变。", {
+    Ingredient("boards", 4), Ingredient("papyrus", 2), Ingredient("goldnugget", 2),
+}, TECH.SCIENCE_TWO, "STRUCTURES", "nagato_literature_bookcase_placer")
+AddCharacterItem("nagato_return_bookmark", "归还书签", "绑定书柜，捏住书签即可返回。只可使用一次。", "为归途留的一页。", {
+    Ingredient("nagato_bookmark", 1), Ingredient("nightmarefuel", 2),
+}, TECH.SCIENCE_TWO, "MAGIC")
 
 AddCharacterItem("nagato_disappearance", "长门有希的消失", "是不是她想要的故事？", "最特别的......", {
     Ingredient("ice", 3), Ingredient("papyrus", 1), Ingredient("featherpencil", 1), Ingredient("nagato_bookmark", 1),
@@ -125,7 +142,6 @@ local TUNING = GLOBAL.TUNING
 TUNING.NAGATO_YUKI_HEALTH = 125
 TUNING.NAGATO_YUKI_HUNGER = 150
 TUNING.NAGATO_YUKI_SANITY = 220
-TUNING.GAMEMODE_STARTING_ITEMS.DEFAULT.NAGATO_YUKI = { "book_sleep" }
 
 AddModCharacter("nagato_yuki", "FEMALE", {
     {
@@ -140,6 +156,8 @@ AddModCharacter("nagato_yuki", "FEMALE", {
 modimport("scripts/nagato_guitar_action.lua")
 modimport("scripts/nagato_idle_reading.lua")
 modimport("scripts/nagato_bookmark_hop.lua")
+modimport("scripts/nagato_return_bookmark_action.lua")
+modimport("scripts/nagato_parka_action.lua")
 modimport("scripts/nagato_flower_tea_books.lua")
 
 local THRESHOLD_RPC = "threshold_key"

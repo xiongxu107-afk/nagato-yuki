@@ -7,6 +7,7 @@ local THRESHOLD_SPACE = "nagato_threshold_space"
 local CAGE_ENLIGHTENMENT = 10
 local CAGE_CAST_RANGE = 8
 local WINTER_COAT = "nagato_winter_coat"
+local GREEN_PARKA = "nagato_green_parka"
 local WITCH_CLOAK = "nagato_witch_cloak"
 local CAPE_MOTION = "nagato_witch_cloak_motion"
 local CAPE_SWAY_LEVELS = 6
@@ -25,27 +26,31 @@ local function GetCapeSway(inst)
     local time = GetTime()
     local sample = inst._nagato_cape_sample
     if sample == nil then
-        inst._nagato_cape_sample = { x = x, z = z, time = time, speed = 0 }
+        inst._nagato_cape_sample = { x = x, z = z, time = time, speed = 0, lift = 0 }
         return 0
     end
 
     local dx, dz, dt = x - sample.x, z - sample.z, time - sample.time
     sample.x, sample.z, sample.time = x, z, time
     local distance = math.sqrt(dx * dx + dz * dz)
-    local speed = dt > 0 and dt < .3 and distance < 2 and distance / dt or 0
-    sample.speed = sample.speed + (speed - sample.speed) * .45
-
-    if not (anim:IsCurrentAnimation("run_loop") or anim:IsCurrentAnimation("run_pre")
-        or anim:IsCurrentAnimation("run_pst")) then
+    if dt <= 0 or dt >= .3 or distance >= 2 then
+        sample.speed, sample.lift = 0, 0
         return 0
     end
+    sample.speed = sample.speed + (distance / dt - sample.speed) * (1 - math.exp(-dt / .10))
 
     -- Use rendered movement so terrain slows and other modifiers are reflected
     -- on both the controlling player and peers watching them run.
-    local pace = math.min(sample.speed / TUNING.WILSON_RUN_SPEED, 1)
-    local stride = anim:GetCurrentAnimationFrame()
-    local flutter = .67 + .33 * math.sin(stride * math.pi / 4)
-    return math.floor(CAPE_SWAY_LEVELS * pace * flutter + .5)
+    local target = 0
+    if anim:IsCurrentAnimation("run_loop") or anim:IsCurrentAnimation("run_pre") then
+        local pace = math.min(sample.speed / TUNING.WILSON_RUN_SPEED, 1)
+        local stride = anim:GetCurrentAnimationFrame()
+        local flutter = .86 + .14 * math.sin(stride * math.pi / 4)
+        target = CAPE_SWAY_LEVELS * pace * flutter
+    end
+    local response = target > sample.lift and .09 or .15
+    sample.lift = sample.lift + (target - sample.lift) * (1 - math.exp(-dt / response))
+    return math.floor(sample.lift + .5)
 end
 
 local function UpdateCapeAppearance(inst, facing)
@@ -113,6 +118,7 @@ local function UpdateSkirtFacing(inst)
     local facing = inst.AnimState:GetCurrentFacing()
     local profile = facing == FACING_LEFT or facing == FACING_RIGHT
     local garment = inst.components.inventory:GetEquippedItem(EQUIPSLOTS.BODY)
+    local wearing_parka = garment ~= nil and garment.prefab == GREEN_PARKA
     if inst._nagato_profile == profile and inst._nagato_body_item == garment then
         return
     end
@@ -120,7 +126,9 @@ local function UpdateSkirtFacing(inst)
     inst._nagato_body_item = garment
 
     local symbol = profile and "skirt_profile" or "skirt"
-    if garment ~= nil and garment.prefab == WITCH_CLOAK then
+    if wearing_parka then
+        inst.AnimState:OverrideSymbol("skirt", GREEN_PARKA, "skirt")
+    elseif garment ~= nil and garment.prefab == WITCH_CLOAK then
         inst.AnimState:OverrideSymbol("skirt", WITCH_CLOAK, "skirt")
     elseif garment ~= nil and garment.prefab == WINTER_COAT then
         inst.AnimState:OverrideSymbol("skirt", WINTER_COAT, symbol)
@@ -156,6 +164,36 @@ local function OverloadThresholdSpace(inst)
     local health = inst.components.health
     health:DoDelta(-health.currenthealth * 0.5, false, THRESHOLD_SPACE, true, nil, true)
     inst.components.talker:Say(GetString(inst, "ANNOUNCE_NAGATO_THRESHOLD_OVERLOAD"))
+    if health:IsDead() or inst:HasTag("playerghost") then
+        return
+    end
+
+    local shock = SpawnPrefab("shock_fx")
+    local x, y, z = inst.Transform:GetWorldPosition()
+    local angle = inst.Transform:GetRotation() * DEGREES
+    shock.Transform:SetPosition(x + math.cos(angle), y, z - math.sin(angle))
+    inst.sg:GoToState("knockback", { knocker = shock, radius = 2, strengthmult = .8 })
+    shock.entity:SetParent(inst.entity)
+    shock.entity:AddFollower()
+    shock.Follower:FollowSymbol(inst.GUID, "torso", 0, 0, 0)
+
+    local function OnKnockbackEnd(player, data)
+        if data.statename == "knockback" then
+            return
+        end
+        player:RemoveEventCallback("newstate", OnKnockbackEnd)
+        if shock:IsValid() then
+            shock:Remove()
+        end
+        if data.statename == "knockback_pst" then
+            player:DoTaskInTime(0, function(landed)
+                if not landed.components.health:IsDead() and landed.sg.currentstate.name == "knockback_pst" then
+                    landed.sg:GoToState("electrocute", { duration = TUNING.ELECTROCUTE_SHORT_DURATION })
+                end
+            end)
+        end
+    end
+    inst:ListenForEvent("newstate", OnKnockbackEnd)
 end
 
 local function CheckThresholdOverload(inst)
@@ -260,7 +298,6 @@ end
 
 local function master_postinit(inst)
     inst.soundsname = "willow"
-    inst.starting_inventory = TUNING.GAMEMODE_STARTING_ITEMS.DEFAULT.NAGATO_YUKI
     inst.components.health:SetMaxHealth(TUNING.NAGATO_YUKI_HEALTH)
     inst.components.hunger:SetMax(TUNING.NAGATO_YUKI_HUNGER)
     inst.components.sanity:SetMax(TUNING.NAGATO_YUKI_SANITY)
@@ -275,5 +312,5 @@ local function master_postinit(inst)
     inst:ListenForEvent("ms_becameghost", CancelThresholdSpace)
 end
 
-return MakePlayerCharacter("nagato_yuki", { "book_sleep", "shadow_pillar_spell" }, assets, common_postinit, master_postinit)
+return MakePlayerCharacter("nagato_yuki", { "shadow_pillar_spell", "shock_fx" }, assets, common_postinit, master_postinit)
 

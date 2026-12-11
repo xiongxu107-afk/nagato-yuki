@@ -212,7 +212,7 @@ def cloak(art, number, trail=0, flare=0):
     offset=10 if side else 0
     front_edge=43 if side else 57
     opening=min(1,trail/22) if side else 0
-    hem_lift=trail*.21
+    hem_lift=trail*.35
     if trail:
         # The lower edge turns back past the shoulder as the panel lifts.
         front_edge-=94*opening
@@ -223,11 +223,11 @@ def cloak(art, number, trail=0, flare=0):
                    13-77*opening,42-hem_lift-9*opening),
                   (-70*opening,46-hem_lift-12*opening,-15-trail*.22-45*opening,
                    40-trail*.20-11*opening,-27-trail*.42-25*opening,43-trail*.34-8*opening),
-                  (-39-trail*.48,45-trail*.40,-51-trail*.75,41-trail*.66,-60-trail,36-trail*.74),
-                  (-48-trail*.67,17-trail*.57,-46-trail*.14,-31,-36,-50),
+                  (-39-trail*.48,45-trail*.55,-51-trail*.75,41-trail*.90,-60-trail,36-trail*.98),
+                  (-48-trail*.67,17-trail*.76,-46-trail*.14,-31,-36,-50),
                   (-30,-63,-28,-73,-31,-86)],CAPE)
-        art.path([(-31,-61),(-35-trail*.17,-28,-43-trail*.68,14-trail*.6,-52-trail*.89,35-trail*.72),
-                  (-42-trail*.61,38-trail*.58),(-34-trail*.40,23-trail*.35,-26-trail*.14,-24,-26,-55)],
+        art.path([(-31,-61),(-35-trail*.17,-28,-43-trail*.68,14-trail*.8,-52-trail*.89,35-trail*.93),
+                  (-42-trail*.61,38-trail*.76),(-34-trail*.40,23-trail*.46,-26-trail*.14,-24,-26,-55)],
                  '#6b504e',None)
         art.path([(25,-58),(33-59*opening,-30,front_edge-10,15-9*opening,
                    front_edge-6,34-hem_lift-9*opening),(front_edge-13,37-hem_lift-9*opening),
@@ -653,7 +653,7 @@ def floppy_hat(art, x, y, width, height, slope=.045, view='side', underside=Fals
     patch([(-.41,.14),(-.28,.12,-.14,.16,-.02,.21),(.16,.29,.40,.32,.55,.17)],
           None,'#b28b79',2.1)
 
-def headgear(head, style, direction, spectral_hat=False):
+def headgear(head, style, direction, spectral_hat=False, include_head=True):
     w,h=head.size
     if style=='hat':
         pad=round(w*.19)
@@ -703,12 +703,13 @@ def headgear(head, style, direction, spectral_hat=False):
             head=head.copy()
             alpha=np.asarray(head.getchannel('A'))*np.clip(yy-cutoff,0,1)
             head.putalpha(Image.fromarray(alpha.astype(np.uint8)))
-        art.alpha_composite(head,(pad,rise))
+        if include_head:
+            art.alpha_composite(head,(pad,rise))
         upper=Art(bounds)
         floppy_hat(upper,mid,y,width,rise*1.15,slope,view)
         art.alpha_composite(finish_hat(upper))
         return art,(-pad,-rise,pad,0)
-    out=head.copy()
+    out=head.copy() if include_head else Image.new('RGBA',head.size)
     d=ImageDraw.Draw(out)
     stroke=max(2,round(w*.010))
     y=round(h*.64)
@@ -757,16 +758,22 @@ def equipment_icon(style):
 
 def star_staff(x=0, y=0, turn=0, tucked_grip=False):
     # The grip sits at the swap symbol's origin so the hand stays on the wrap.
-    art=Art((x-85,y-132,x+85,y+112))
+    art=Art((x-105,y-132,x+151,y+112) if tucked_grip else (x-85,y-132,x+85,y+112))
     rotation=np.deg2rad(turn)
     cos,sin=np.cos(rotation),np.sin(rotation)
 
-    def shape(nodes, fill, stroke=INK, width=2):
+    grip_angle=np.deg2rad(16)
+
+    def shape(nodes, fill, stroke=INK, width=2, grip=False):
+        c,s=(np.cos(grip_angle),np.sin(grip_angle)) if grip else (cos,sin)
         transformed=[]
         for node in nodes:
             points=[]
             for u,v in zip(node[::2],node[1::2]):
-                points.extend((x+cos*u-sin*v,y+sin*u+cos*v))
+                if tucked_grip and not grip:
+                    # Extend only the shaft between the wrap and the star.
+                    v-=22*min(1,max(0,(-v-22)/43))
+                points.extend((x+c*u-s*v,y+s*u+c*v))
             transformed.append(tuple(points))
         art.path(transformed,fill,stroke,width)
 
@@ -784,15 +791,15 @@ def star_staff(x=0, y=0, turn=0, tucked_grip=False):
     shape([(-1,-97),(28,-102),(14,-89),(17,-70),(0,-80)],'#cb8f47',None)
     shape([(-1,-97),(-16,-88),(-19,-70),(0,-80)],'#f7cc76',None)
     if tucked_grip:
-        # The grip and exposed forearm follow the existing profile prop.
+        # Keep the exposed forearm aligned when the staff tilts around the grip.
         # The cloak and shoulder sit in front of the inner end of this piece.
         shape([(-37,-3),(-25,-5,-17,-6,-9,-8),(-4,-9,0,-8,1,-4),
                (5,-3,7,2,4,5),(7,7,5,11,2,12),(-1,15,-8,15,-14,11),
-               (-21,11,-27,13,-34,14)],'#e5b89a',width=2.4)
+               (-21,11,-27,13,-34,14)],'#e5b89a',width=2.4,grip=True)
         shape([(-39,-4),(-34,-6,-28,-6,-23,-6),(-24,0,-22,8,-21,12),
-               (-28,13,-32,15,-37,15)],BLUE,width=1.8)
-        shape([(-28,-5),(-29,0,-28,8,-26,12)],None,RIBBON,2.0)
-        shape([(-12,7),(-9,9,-3,11,2,10)],None,'#935f56',1.45)
+               (-28,13,-32,15,-37,15)],BLUE,width=1.8,grip=True)
+        shape([(-28,-5),(-29,0,-28,8,-26,12)],None,RIBBON,2.0,grip=True)
+        shape([(-12,7),(-9,9,-3,11,2,10)],None,'#935f56',1.45,grip=True)
     return art.result(),art.bounds
 
 
@@ -921,15 +928,53 @@ def disappearance_book(opened=False):
     return image.crop(image.getbbox())
 
 
-def bookmark():
+def bookmark(returning=False):
     art=Art((0,0,100,125))
-    art.path([(55,12),(79,27),(38,108),(30,94),(14,96)],'#bc826b',width=2.6)
-    art.path([(59,20),(72,29),(37,99),(33,88),(22,89)],'#e1bd8f',width=1.4)
-    snowflake(art,49,55,10,'#946052')
-    art.path([(61,20),(67,8,81,9,87,16),(93,25,85,29,77,28)],None,'#813b4f',2.7)
+    border, paper, ink, cord = (
+        ('#57496c','#9b8cbd','#f1d399','#c8a169') if returning else
+        ('#bc826b','#e1bd8f','#946052','#813b4f')
+    )
+    art.path([(55,12),(79,27),(38,108),(30,94),(14,96)],border,width=2.6)
+    art.path([(59,20),(72,29),(37,99),(33,88),(22,89)],paper,width=1.4)
+    snowflake(art,49,55,10,ink)
+    art.path([(61,20),(67,8,81,9,87,16),(93,25,85,29,77,28)],None,cord,2.7)
     art.dot(61,21,2.3,'#56313b')
     image=art.result()
     return image.crop(image.getbbox())
+
+
+def literature_bookcase():
+    art = Art((-101,-211,100,9))
+    art.path([(-82,-184),(61,-181),(85,-192),(86,-17),(62,-3),(-83,-3)],'#4c3434',width=4)
+    art.path([(59,-177),(85,-190),(85,-17),(61,-5)],'#6f4940',width=3)
+    art.path([(-74,-172),(52,-171),(52,-18),(-74,-17)],'#352832',width=3)
+    art.path([(-89,-190),(67,-190),(92,-201),(-64,-201)],'#b48360',width=3)
+    art.path([(-89,-190),(67,-190),(67,-180),(-89,-179)],'#936447',width=3)
+    art.path([(67,-190),(92,-201),(91,-191),(67,-180)],'#755047',width=3)
+
+    rows = (
+        (-126, ((-64,14,29,'#90625d'),(-49,16,32,'#7d8195'),(-31,15,24,'#a47d59'),
+                (-13,14,31,'#575c79'),(4,18,29,'#88718b'),(24,19,26,'#ad955f'))),
+        (-77, ((-65,18,30,'#777f70'),(-46,14,26,'#a5855a'),(-26,15,33,'#79637d'),
+               (-10,18,28,'#925e57'),(9,14,23,'#687888'),(26,18,32,'#947860'))),
+        (-23, ((-65,16,32,'#6b6d96'),(-47,19,27,'#936c60'),(-26,19,31,'#8f875d'),
+               (-5,15,25,'#7e688e'),(13,14,31,'#694e64'),(30,15,22,'#8b6752'))),
+    )
+    for base, books in rows:
+        for x, width, height, colour in books:
+            top = base-height
+            art.path([(x,base),(x,top),(x+width,top-1),(x+width,base)],colour,width=1.65)
+            art.path([(x+3,top+6),(x+width-3,top+6)],None,'#d6af80',1.3)
+            art.path([(x+3,base-5),(x+width-3,base-5)],None,'#4d3c43',1.3)
+        art.path([(-80,base),(55,base-1),(55,base+6),(-80,base+7)],'#966644',width=2.4)
+
+    for x in (-82, 51):
+        art.path([(x,-177),(x+11,-179),(x+10,-8),(x,-3)],'#8c5c46',width=2.7)
+        art.path([(x+4,-169),(x+4,-21)],None,'#bd8a62',1.55)
+    art.path([(-27,-89),(3,-89),(3,-72),(-27,-72)],'#594765',width=2.3)
+    snowflake(art,-12,-80.5,6,'#e0b277')
+    art.path([(-83,-12),(62,-13),(61,0),(-83,0)],'#694537',width=3)
+    return art.result(), art.bounds
 
 
 def chest_book(frame):

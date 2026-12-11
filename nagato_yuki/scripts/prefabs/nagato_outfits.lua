@@ -1,5 +1,7 @@
 local GROUND_BANK = "armor_sweatervest"
+local MODEL_BUILD = "nagato_outfits_model"
 local BODY_SYMBOLS = { "torso", "torso_pelvis", "arm_upper", "arm_lower", "arm_upper_skin", "skirt" }
+local PARKA_SYMBOLS = { "torso", "torso_pelvis", "arm_upper", "arm_lower", "arm_upper_skin", "skirt", "hand" }
 local CLOAK_SYMBOLS = { "torso", "torso_pelvis", "arm_upper", "arm_lower", "arm_upper_skin", "skirt", "guitar_cape_front" }
 local HEAD_SYMBOLS = { "headbase" }
 local STAR_BOLT = "nagato_star_bolt"
@@ -38,8 +40,10 @@ local function MakeOutfit(name, slot, symbols, stats)
     local atlas = "images/inventoryimages/" .. name .. ".xml"
     local held = slot == EQUIPSLOTS.HANDS
     local cloak = name == "nagato_witch_cloak"
+    local parka = name == "nagato_green_parka"
     local bank = held and "walking_stick" or GROUND_BANK
     local assets = {
+        Asset("ANIM", "anim/" .. MODEL_BUILD .. ".zip"),
         Asset("ANIM", "anim/" .. bank .. ".zip"),
         Asset("ANIM", "anim/" .. name .. ".zip"),
         Asset("ATLAS", atlas),
@@ -52,28 +56,58 @@ local function MakeOutfit(name, slot, symbols, stats)
     end
 
     local function OnEquip(inst, owner)
+        if owner:HasTag("equipmentmodel") and not held then
+            owner.AnimState:OverrideSymbol(slot == EQUIPSLOTS.HEAD and "swap_hat" or "swap_body",
+                MODEL_BUILD, name)
+            if slot == EQUIPSLOTS.HEAD then owner.AnimState:Show("HAT") end
+            return
+        end
         if held then
             local build = owner._nagato_cape_profile and name .. "_profile" or name
             owner.AnimState:OverrideSymbol("swap_object", build, "swap_walking_stick")
             owner.AnimState:Show("ARM_carry")
             owner.AnimState:Hide("ARM_normal")
-            owner._nagato_holding_staff:set(true)
+            if owner._nagato_holding_staff ~= nil then
+                owner._nagato_holding_staff:set(true)
+            end
         else
             for _, symbol in ipairs(symbols) do
                 owner.AnimState:OverrideSymbol(symbol, name, symbol)
             end
-            if cloak then
+            if cloak and owner._nagato_wearing_cloak ~= nil then
                 owner._nagato_wearing_cloak:set(true)
             end
         end
         if stats.wear_time ~= nil then
             inst.components.fueled:StartConsuming()
         end
+        if parka and inst._restore_hood and owner.prefab == "nagato_yuki" then
+            inst._restore_hood = nil
+            inst:DoTaskInTime(0, function(item)
+                if item.components.equippable:IsEquipped() then
+                    item:ToggleHood()
+                end
+            end)
+        end
     end
 
     local function OnUnequip(inst, owner)
+        if owner:HasTag("equipmentmodel") and not held then
+            owner.AnimState:ClearOverrideSymbol(slot == EQUIPSLOTS.HEAD and "swap_hat" or "swap_body")
+            if slot == EQUIPSLOTS.HEAD then owner.AnimState:Hide("HAT") end
+            return
+        end
+        if parka and owner.components.inventory ~= nil then
+            local hood = owner.components.inventory:GetEquippedItem(EQUIPSLOTS.HEAD)
+            if hood ~= nil and hood.prefab == "nagato_parka_hood" then
+                owner.components.inventory:Unequip(EQUIPSLOTS.HEAD)
+                hood:Remove()
+            end
+        end
         if held then
-            owner._nagato_holding_staff:set(false)
+            if owner._nagato_holding_staff ~= nil then
+                owner._nagato_holding_staff:set(false)
+            end
             owner.AnimState:ClearOverrideSymbol("swap_object")
             owner.AnimState:Hide("ARM_carry")
             owner.AnimState:Show("ARM_normal")
@@ -82,7 +116,9 @@ local function MakeOutfit(name, slot, symbols, stats)
                 owner.AnimState:ClearOverrideSymbol(symbol)
             end
             if cloak then
-                owner._nagato_wearing_cloak:set(false)
+                if owner._nagato_wearing_cloak ~= nil then
+                    owner._nagato_wearing_cloak:set(false)
+                end
                 owner._nagato_cape_sway = nil
                 owner._nagato_cape_sample = nil
             end
@@ -128,6 +164,33 @@ local function MakeOutfit(name, slot, symbols, stats)
         inst.components.equippable:SetOnUnequip(OnUnequip)
         inst.components.equippable.dapperness = stats.dapperness or 0
         inst.components.equippable.walkspeedmult = stats.walkspeed
+        if parka then
+            inst.ToggleHood = function(item)
+                local inventoryitem = item.components.inventoryitem
+                local owner = inventoryitem.owner
+                if owner == nil or owner.prefab ~= "nagato_yuki" or owner.components.inventory == nil
+                    or not item.components.equippable:IsEquipped() then return false end
+                local inventory = owner.components.inventory
+                local hat = inventory:GetEquippedItem(EQUIPSLOTS.HEAD)
+                if hat ~= nil and hat.prefab == "nagato_parka_hood" then
+                    inventory:Unequip(EQUIPSLOTS.HEAD)
+                    hat:Remove()
+                else
+                    if hat ~= nil then inventory:GiveItem(inventory:Unequip(EQUIPSLOTS.HEAD)) end
+                    inventory:Equip(SpawnPrefab("nagato_parka_hood"))
+                end
+                return true
+            end
+            inst.OnSave = function(item, data)
+                local owner = item.components.inventoryitem.owner
+                local hood = owner ~= nil and owner.components.inventory ~= nil
+                    and owner.components.inventory:GetEquippedItem(EQUIPSLOTS.HEAD) or nil
+                data.hood_up = hood ~= nil and hood.prefab == "nagato_parka_hood" or nil
+            end
+            inst.OnLoad = function(item, data)
+                item._restore_hood = data ~= nil and data.hood_up or nil
+            end
+        end
 
         if held then
             inst:AddComponent("weapon")
@@ -174,6 +237,9 @@ end
 
 return MakeOutfit("nagato_winter_coat", EQUIPSLOTS.BODY, BODY_SYMBOLS, {
         insulation = 120, dapperness = TUNING.DAPPERNESS_TINY, wear_time = TUNING.SWEATERVEST_PERISHTIME,
+    }),
+    MakeOutfit("nagato_green_parka", EQUIPSLOTS.BODY, PARKA_SYMBOLS, {
+        insulation = 240, dapperness = TUNING.DAPPERNESS_LARGE * .5,
     }),
     MakeOutfit("nagato_witch_cloak", EQUIPSLOTS.BODY, CLOAK_SYMBOLS, {
         insulation = 60, summer = true, dapperness = TUNING.DAPPERNESS_MED,

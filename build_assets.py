@@ -10,9 +10,10 @@ from inspect_assets import DST, WORK, read_build, read_tex
 from outfits import (CAPE_RUN_LEVELS, SIDE_CAPE_FRAME, SIDE_CAPE_LEVELS, SIDE_CAPE_STEP,
                      bookmark, chest_book, clothes, disappearance_book, electric_guitar, equipment_icon, flower_tea,
                      ghost_wisp, guitar_cape_front, guitar_hand,
-                     headgear, outfit_sleeve, reading_hand, running_sleeve, skirt,
+                     headgear, literature_bookcase, outfit_sleeve, reading_hand, running_sleeve, skirt,
                      star_staff, uniform_body, uniform_leg)
 from preview_outfits import animation_frames, render, sprites
+import parka_art
 
 MOD = WORK / 'nagato_yuki'
 ID = 'nagato_yuki'
@@ -120,6 +121,7 @@ def interface(path, art, *names):
 def write_inventory_icons():
     items = {
         'nagato_winter_coat': equipment_icon('winter'),
+        'nagato_green_parka': parka_art.icon(),
         'nagato_witch_cloak': equipment_icon('cloak'),
         'nagato_witch_hat': equipment_icon('hat'),
         'nagato_glasses': equipment_icon('glasses'),
@@ -128,6 +130,8 @@ def write_inventory_icons():
         'nagato_flower_tea': flower_tea()[0],
         'nagato_disappearance': disappearance_book(),
         'nagato_bookmark': bookmark(),
+        'nagato_return_bookmark': bookmark(returning=True),
+        'nagato_literature_bookcase': literature_bookcase()[0],
     }
     for name, art in items.items():
         bounds = art.getchannel('A').point(lambda alpha: 255 if alpha > 12 else 0).getbbox()
@@ -192,11 +196,19 @@ def update_ghost_hat():
 
 def art_for(sym,num,sprite,bounds,style):
     left,top,right,bottom=bounds
-    if style in ('book_ground','book_swap','bookmark'):
-        art=bookmark() if style=='bookmark' else disappearance_book(sym.endswith('_open'))
+    if style == 'parka':
+        if sym == 'torso' and num < 9:
+            return parka_art.body(num)
+        if sym in ('skirt', 'arm_upper_skin'):
+            return Image.new('RGBA',(1,1)), (0,0,1,1)
+        if sym == 'arm_lower' or (sym == 'arm_upper' and num < 5):
+            return parka_art.sleeve(sym,num)
+    if style in ('book_ground','book_swap','bookmark','return_bookmark'):
+        is_bookmark = style in ('bookmark','return_bookmark')
+        art=bookmark(returning=style=='return_bookmark') if is_bookmark else disappearance_book(sym.endswith('_open'))
         if style=='book_ground':
             art=art.rotate(-62,expand=True,resample=Image.Resampling.BICUBIC)
-        elif style=='bookmark':
+        elif is_bookmark:
             art=art.rotate(-55,expand=True,resample=Image.Resampling.BICUBIC)
         return fit(art.crop(art.getbbox()),sprite.size,.02),bounds
     if style=='tea':
@@ -226,8 +238,8 @@ def art_for(sym,num,sprite,bounds,style):
         art=art.resize((width,round(width*art.height/art.width)),LANCZOS)
         bottom=12+(8 if num==4 else 0)
         bounds=(center-width/2,y,center+width/2,bottom)
-        if style in ('hat','glasses'):
-            art,delta=headgear(art,style,num)
+        if style in ('hat','glasses','parka'):
+            art,delta=parka_art.hood(art,num) if style=='parka' else headgear(art,style,num)
             bounds=tuple(v+d for v,d in zip(bounds,delta))
         return art,bounds
     if sym=='SWAP_ICON':
@@ -308,6 +320,27 @@ def make_build(source,target,style="summer",only=None):
             part={'frame':num,'duration':duration,'sprite':sprite,'bounds':bounds}
             parts.append(part)
             table[sym][1].append(part)
+    if style=='parka':
+        hand_key = symbol_hash('hand')
+        hand_frames = []
+        for number, info in sprites(ID)[hand_key].items():
+            _,sprite,x,y,w,h = info
+            bounds = (x,y,x+w,y+h)
+            if number in (0,2,3,5):
+                sprite,bounds = parka_art.relaxed_hand()
+            part = {'frame':number,'duration':1,'sprite':sprite,'bounds':bounds}
+            hand_frames.append(part)
+        parts.extend(hand_frames)
+        table['hand'] = (hand_key,hand_frames)
+        frames = []
+        for source_part in table['torso'][1]:
+            part = source_part.copy()
+            if part['frame'] < 9:
+                sprite,bounds=parka_art.body(part['frame'],hood_up=True)
+                part.update(sprite=sprite,bounds=bounds)
+            frames.append(part)
+        parts.extend(frames)
+        table['torso_hood_up']=(symbol_hash('torso_hood_up'),frames)
     if style=='cloak_motion':
         torso_frames = table.pop('torso')[1]
         parts.clear()
@@ -319,8 +352,8 @@ def make_build(source,target,style="summer",only=None):
                 frame = part['frame']
                 if frame in (0, 3, 6):
                     sprite, bounds = uniform_body(frame, 'cloak',
-                                                  trail=level*6 if frame==3 else 0,
-                                                  flare=level*3 if frame!=3 else 0)
+                                                  trail=level*8 if frame==3 else 0,
+                                                  flare=level*4 if frame!=3 else 0)
                     part.update(sprite=sprite, bounds=bounds)
                 frames.append(part)
             parts.extend(frames)
@@ -343,7 +376,7 @@ def make_build(source,target,style="summer",only=None):
             part={'frame':SIDE_CAPE_FRAME+level,'duration':1,'sprite':sprite,'bounds':bounds}
             parts.append(part)
             table['torso'][1].append(part)
-    if target==ID or style in ('winter','cloak'):
+    if target==ID or style in ('winter','cloak','parka'):
         idle=idle_templates()[0]
         for facing,_,timing in poses_for_run():
             elements=idle[facing][2]
@@ -359,7 +392,7 @@ def make_build(source,target,style="summer",only=None):
                         table['leg'][1].append(part)
                 pose=jog_pose(elements,facing,index,phase,amount)
                 for _,frame,joints in sleeve_joints(elements,pose,index):
-                    sprite,bounds=running_sleeve(*joints,style)
+                    sprite,bounds=parka_art.moving_sleeve(*joints) if style=='parka' else running_sleeve(*joints,style)
                     part={'frame':frame,'duration':1,'sprite':sprite,'bounds':bounds}
                     parts.append(part)
                     table['arm_lower'][1].append(part)
@@ -368,7 +401,7 @@ def make_build(source,target,style="summer",only=None):
                 for phase in range(STRUM_FRAMES):
                     _,sleeves=strum_pose(idle[facing][2],facing,phase,covered)
                     for frame,joints in sleeves:
-                        sprite,bounds=running_sleeve(*joints,style)
+                        sprite,bounds=parka_art.moving_sleeve(*joints) if style=='parka' else running_sleeve(*joints,style)
                         part={'frame':frame,'duration':1,'sprite':sprite,'bounds':bounds}
                         parts.append(part)
                         table['arm_lower'][1].append(part)
@@ -376,7 +409,7 @@ def make_build(source,target,style="summer",only=None):
             for index in range(len(BOOK_FRAMES)):
                 _,sleeves=read_pose(idle[facing][2],facing,index)
                 for frame,joints in sleeves:
-                    sprite,bounds=running_sleeve(*joints,style)
+                    sprite,bounds=parka_art.moving_sleeve(*joints) if style=='parka' else running_sleeve(*joints,style)
                     part={'frame':frame,'duration':1,'sprite':sprite,'bounds':bounds}
                     parts.append(part)
                     table['arm_lower'][1].append(part)
@@ -410,19 +443,23 @@ def make_build(source,target,style="summer",only=None):
             cape.append(part)
         table['guitar_cape_front']=(CAPE_FRONT,cape)
     if style=='staff_profile':
-        sprite,bounds=star_staff(-31,23,16,tucked_grip=True)
+        sprite,bounds=star_staff(-31,23,57,tucked_grip=True)
         part=table['swap_walking_stick'][1][0]
         part['sprite'],part['bounds']=sprite,bounds
-    if style in ('winter','cloak','hat','glasses'):
+    if style in ('winter','cloak','hat','glasses','parka'):
         with ZipFile(DST/'data/anim/armor_sweatervest.zip') as z:
             vest,_,_=read_build(z.read('build.bin'))
         key,frames=vest['swap_body']
         num,duration,x,y,w,h,_,_=next(frame for frame in frames if frame[0]==13)
-        item=equipment_icon(style)
+        item=parka_art.icon() if style=='parka' else equipment_icon(style)
         part={'frame':num,'duration':duration,'sprite':item,
               'bounds':(x-w/2,y-h/2,x+w/2,y+h/2)}
         parts.append(part)
         table['swap_body']=(key,[part])
+    write_anim_build(target, table, parts)
+
+
+def write_anim_build(target, table, parts, animation=None):
     # Place larger pieces first. Padding protects adjacent sprites under filtering.
     sheet_width=1024
     x=y=2
@@ -464,13 +501,76 @@ def make_build(source,target,style="summer",only=None):
     with ZipFile(MOD/'anim'/f'{target}.zip','w',ZIP_DEFLATED) as zip_out:
         zip_out.writestr('build.bin',build)
         zip_out.writestr('atlas-0.tex',texture(sheet))
+        if animation is not None:
+            zip_out.writestr('anim.bin', animation)
     sheet.save(WORK/f'{target}_preview.png')
+
+def write_bookcase():
+    name = 'nagato_literature_bookcase'
+    key = symbol_hash(name)
+    sprite, bounds = literature_bookcase()
+    l, t, r, b = bounds
+    part = {'frame': 0, 'duration': 1, 'sprite': sprite, 'bounds': bounds}
+    animation = b'ANIM' + pack('<5I', 4, 1, 1, 0, 1)
+    animation += string('idle') + pack('<BIfI', 255, key, 30, 1)
+    animation += pack('<4fII', (l+r)/2, (t+b)/2, r-l, b-t, 0, 1)
+    animation += pack('<3I7f', key, 0, key, 1, 0, 0, 1, 0, 0, 0)
+    animation += pack('<2I', 1, key) + string(name)
+    write_anim_build(name, {name: (key, [part])}, [part], animation)
+
+
+def write_model_outfits():
+    table,parts={},[]
+    for style,name in (
+        ('winter','nagato_winter_coat'),('cloak','nagato_witch_cloak'),
+        ('parka','nagato_green_parka'),
+    ):
+        frames=[]
+        for number in range(9):
+            sprite,bounds=parka_art.body(number) if style=='parka' else uniform_body(number,style)
+            part={'frame':number,'duration':1,'sprite':sprite,'bounds':bounds}
+            frames.append(part)
+        table[name]=(symbol_hash(name),frames)
+        parts.extend(frames)
+    for style,name,source in (
+        ('hat','nagato_witch_hat','hat_top'),('glasses','nagato_glasses','hat_goggles'),
+    ):
+        with ZipFile(DST/'data/anim'/f'{source}.zip') as archive:
+            original,_,_=read_build(archive.read('build.bin'))
+        frames=[]
+        for number,duration,x,y,w,h,_,_ in original['swap_hat'][1]:
+            if number>2:
+                continue
+            template=(head,side,back)[number].resize((208,200),LANCZOS)
+            sprite,_=headgear(template,style,number,include_head=False)
+            crop=sprite.getbbox()
+            if crop is not None:
+                sprite=sprite.crop(crop)
+            else:
+                sprite=Image.new('RGBA',(1,1))
+            if style=='glasses':
+                w=168 if number==0 else 112
+                h=w*sprite.height/sprite.width
+                x=-2 if number==0 else -12
+                y=-43
+                bounds=(x-w/2,y-h/2,x+w/2,y+h/2)
+            else:
+                height=w*sprite.height/sprite.width
+                bounds=(x-w/2,y+h/2-height,x+w/2,y+h/2)
+            part={'frame':number,'duration':duration,'sprite':sprite,
+                  'bounds':bounds}
+            frames.append(part)
+        table[name]=(symbol_hash(name),frames)
+        parts.extend(frames)
+    write_anim_build('nagato_outfits_model',table,parts)
+
 
 def main():
     make_build('willow',ID)
     update_ghost_hat()
     body=('torso','torso_pelvis','arm_upper','arm_lower')
     make_build('willow','nagato_winter_coat','winter',body+('skirt','arm_upper_skin'))
+    make_build('willow','nagato_green_parka','parka',body+('skirt','arm_upper_skin','headbase','headbase_hat'))
     make_build('willow','nagato_witch_cloak','cloak',body+('skirt','arm_upper_skin'))
     make_build('willow','nagato_witch_cloak_motion','cloak_motion',('torso',))
     make_build('willow','nagato_witch_hat','hat',('headbase',))
@@ -483,6 +583,9 @@ def main():
     make_build('swap_books','nagato_disappearance_swap','book_swap',
                ('book_sleep_closed','book_sleep_open','book_sleep_peruse'))
     make_build('papyrus','nagato_bookmark','bookmark')
+    make_build('papyrus','nagato_return_bookmark','return_bookmark')
+    write_bookcase()
+    write_model_outfits()
     write_inventory_icons()
     front_pose=animation_frames('player_idles.zip','idle_loop')[8][0]
     portrait_art=render(front_pose,sprites(ID))

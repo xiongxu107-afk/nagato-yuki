@@ -12,6 +12,10 @@
 !/inspect_assets.py
 !/outfits.py
 !/preview_outfits.py
+!/parka_art.py
+!/art_sources/
+!/art_sources/parka/
+!/art_sources/parka/**
 
 nagato_yuki/**/__pycache__/
 nagato_yuki/**/*.pyc
