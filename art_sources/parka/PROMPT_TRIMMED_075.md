@@ -1,0 +1,10 @@
+# Hood trim adjustment in v0.7.5
+
+Built-in imagegen edited the v0.7.4 atlas using the assembled v0.7.4 sprite as a placement reference. The generated atlas is `connected_front_side_trimmed.png`. The build registers its crop to the previous atlas and blends only the upper fur edits into the garment.
+
+## Prompt
+
+Make a very small precision edit to IMAGE 1, a transparent game garment atlas with front on left and right-facing profile on right. IMAGE 2 is a placement reference only: it shows the existing assembled sprite, including the head that will be composited into the hole. Output only the same two garment components in the exact same canvas registration and transparent RGBA. No character or markings.
+LEFT FRONT: the cream fur across the very top of the forehead opening is a little too thick. Thin ONLY that upper inside rim by a modest amount, moving the lower edge of the cream fur band upward about 18–22 px at the center in the 1774x887 source atlas (roughly 15% of its thickness). Blend smoothly into the existing fur at both temples. Keep the exterior crown, the outer edge between cream and olive, and the side/lower portions of the fur fixed. The new edge must still OVERLAP the original crown from image 2, with no dark band or clearance.
+RIGHT PROFILE FACING RIGHT: tuck the tip of the projecting cream fur at the front (rightmost point of the visor) LEFT by only about 12–18 px (about 3% of total hood width), and make that tip slightly less bulky. Keep its lower edge low enough to cover the same upper-front root of the hair as in image 2, with no wedge of empty space. Taper the small change smoothly back into the existing cream fur. Keep the olive crown, color, outline, back of hood and bottom of the hood fixed.
+Keep other pixels, including torso, collar, buttons and folds, as they are. This is a slight trim, so retain the shape and painterly texture. Use clean, truly transparent exterior and face openings. Do not add a head, visible lining stripe, extra material or any words.

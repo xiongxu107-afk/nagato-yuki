@@ -74,3 +74,7 @@ User withdrew the crown-clearance requirement and asked to preserve the v0.7.2 e
 ## v0.7.4 arrow-marked crown coverage
 
 User supplied an annotated render specifying actual hood/fur occlusion of the front gap and upper-front side hair, rather than dark lining fill. Built-in image_gen produced connected_front_side_covered.png; prompts and refinement record are in PROMPT_COVERED_074.md. Lowered the inside upper brim substantially without moving the character portrait; removed the prior side lining filler. Fitted source torso pixels below row 500 are explicitly restored from the previous atlas to preserve uniform/placket/pockets. Native idle and run-loop keyframes inspected, 492 unchanged sleeve/hand/hood-down/rear frames and base character ZIP verified. Graphical client not launched.
+
+## v0.7.5 upper fur trim
+
+The front crown band is slightly thinner and the side tip sits a little farther left. The previous atlas supplies the panel registration for the new imagegen texture, so that its shorter side tip stays shorter when fitted. See PROMPT_TRIMMED_075.md for the full prompt. Compared all 606 coat frames with v0.7.4 and verified that differences are confined to the upper front and side hood. Inspected assembled idle and run poses.

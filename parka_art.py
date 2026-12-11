@@ -209,11 +209,18 @@ def hood_panel(view):
 
 CONNECTED_BOUNDS = ((-118,-306,102,26),(-118,-306,102,26))
 
-@lru_cache(maxsize=2)
-def fitted_panel(view, filename):
+@lru_cache(maxsize=6)
+def fitted_panel(view, filename, register_to=None):
     source=Image.open(Path(__file__).parent/'art_sources/parka'/filename).convert('RGBA')
-    panel=source.crop((view*source.width//2,0,(view+1)*source.width//2,source.height))
-    panel=panel.crop(panel.getchannel('A').point(lambda a:255 if a>24 else 0).getbbox())
+    cell=(view*source.width//2,0,(view+1)*source.width//2,source.height)
+    panel=source.crop(cell)
+    registration=panel
+    if register_to is not None:
+        with Image.open(Path(__file__).parent/'art_sources/parka'/register_to) as reference:
+            if reference.size != source.size:
+                raise ValueError("Registered hood atlases must share a canvas size")
+            registration=reference.crop(cell)
+    panel=panel.crop(registration.getchannel('A').point(lambda a:255 if a>24 else 0).getbbox())
     width,height=440,664
     split=492
     source_split=panel.height*.55
@@ -238,11 +245,23 @@ def fitted_panel(view, filename):
 
 @lru_cache(maxsize=2)
 def connected_panel(view):
-    shell=fitted_panel(view,'connected_front_side_covered.png')
+    baseline='connected_front_side_covered.png'
+    shell=fitted_panel(view,baseline).copy()
+    trim=fitted_panel(view,'connected_front_side_trimmed.png',baseline)
+    width,height=shell.size
+    # Blend only the edited part of the upper fur. In side view the common
+    # registration keeps the shorter tip from being stretched back out.
+    if view==0:
+        across=np.interp(np.arange(width), (56,86,355,385), (0,1,1,0))
+        down=np.interp(np.arange(height), (98,150,306,355), (0,1,1,0))
+    else:
+        across=np.interp(np.arange(width), (185,224), (0,1))
+        down=np.interp(np.arange(height), (53,79,311,367), (0,1,1,0))
+    mask=Image.fromarray(np.rint(255*down[:,None]*across).astype('uint8'))
+    shell=Image.composite(trim,shell,mask)
     # This revision only changes the upper hood. Retain the exact prior torso
     # pixels, including summer uniform, button placket and pockets.
     previous=fitted_panel(view,'connected_front_side_snug.png')
-    width,height=shell.size
     shell.paste(previous.crop((0,500,width,height)),(0,500))
     # Keep the unpainted opening as a mask for the original head.
     alpha=np.asarray(shell.getchannel('A')).copy()
