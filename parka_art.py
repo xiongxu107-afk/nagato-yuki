@@ -210,8 +210,8 @@ def hood_panel(view):
 CONNECTED_BOUNDS = ((-118,-306,102,26),(-118,-306,102,26))
 
 @lru_cache(maxsize=2)
-def connected_panel(view):
-    source=Image.open(Path(__file__).parent/'art_sources/parka/connected_front_side_snug.png').convert('RGBA')
+def fitted_panel(view, filename):
+    source=Image.open(Path(__file__).parent/'art_sources/parka'/filename).convert('RGBA')
     panel=source.crop((view*source.width//2,0,(view+1)*source.width//2,source.height))
     panel=panel.crop(panel.getchannel('A').point(lambda a:255 if a>24 else 0).getbbox())
     width,height=440,664
@@ -233,11 +233,22 @@ def connected_panel(view):
         l0,y0,r0=edges(y);l1,y1,r1=edges(end)
         mesh.append(((0,y,width,end),(l0,y0,l1,y1,r1,y1,r0,y0)))
     shell=panel.transform((width,height),Image.Transform.MESH,mesh,Image.Resampling.BICUBIC)
+    return shell
+
+
+@lru_cache(maxsize=2)
+def connected_panel(view):
+    shell=fitted_panel(view,'connected_front_side_covered.png')
+    # This revision only changes the upper hood. Retain the exact prior torso
+    # pixels, including summer uniform, button placket and pockets.
+    previous=fitted_panel(view,'connected_front_side_snug.png')
+    width,height=shell.size
+    shell.paste(previous.crop((0,500,width,height)),(0,500))
     # Keep the unpainted opening as a mask for the original head.
     alpha=np.asarray(shell.getchannel('A')).copy()
     if view==0:
         lining=shell.copy()
-        ImageDraw.floodfill(lining,(width//2,200),(37,43,29,255),thresh=4)
+        ImageDraw.floodfill(lining,(width//2,350),(37,43,29,255),thresh=4)
         shell=lining
     # Keep the unchanged original portrait inside the same torso transform as
     # its connected hood, so running cannot change the crown clearance.
@@ -261,23 +272,6 @@ def connected_panel(view):
     allowed=(sample<128)&valid&inside
     # Side profile may extend beyond the open front edge of the garment.
     if view==1: allowed |= (sx>=width)&(sy>=0)&(sy<500)
-    if view==1:
-        # Fit a lining behind the original crown, closing the side slit without
-        # changing the outer hood or moving/scaling the character's head.
-        crown=np.asarray(portrait.getchannel('A'))
-        lining=ImageDraw.Draw(shell)
-        for column in range(portrait.width):
-            occupied=np.flatnonzero(crown[:,column]>128)
-            if not occupied.size: continue
-            cx,cy=column+px,int(occupied[0])+py
-            if not (0<=cx<width and 0<cy<320): continue
-            roof=np.flatnonzero(alpha[:cy,cx]>128)
-            if roof.size and 2<cy-int(roof[-1])<100:
-                opacity=int(255*np.clip((width*.88-cx)/24,0,1))
-                if opacity:
-                    # Feather the open front of the side lining, never paint
-                    # across an already opaque fur lock.
-                    lining.line((cx,int(roof[-1])+1,cx,cy+1),fill=(42,47,32,opacity))
     portrait.putalpha(Image.fromarray((np.asarray(portrait.getchannel('A'))*allowed).astype('uint8')))
     shell.alpha_composite(portrait,(px,py))
     return shell,alpha
