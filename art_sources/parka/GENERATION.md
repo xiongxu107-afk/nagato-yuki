@@ -48,3 +48,14 @@ Edit this transparent production game sprite. It is the REAR view of ONE INTEGRA
 ## v0.7.1 crown clearance
 
 Adjusted the editable fitting code in parka_art.py. Raised only the hood crown around the unchanged head (front top allowance 76, side 64, previously 6), with a narrow dark olive lining visible above the hair. Face/hair artwork and their world placement remain unchanged. The combined rear panel stretches only above y=-110, adding 48 world units at the crown; the nape, shoulders, coat body and hem retain their positions. Hood-down symbols are unchanged. No generated repaint was needed for this fitting change.
+
+
+## 2026-12-11 follow-up: front and side neckline references
+
+User rejected the front/side hood-to-coat transition after v0.7.1. Reference browsing completed with Ego Browser; screenshots are in outputs/hood-references-20261211 outside the repo. This is research only; no additional runtime art revision is claimed here.
+
+- Roman Borg Lined Hooded Parka: https://www.roman.co.uk/teddy-lined-hooded-parka-coat-12018063 . Front photograph shows the hood opening continuing down the neck into the coat opening, with lining visible along the opening. Reference the connected opening, not the quilted body or hairstyle.
+- Shop Hearts Faux Sherpa Lined Utility Parka: https://www.shophearts.com/products/faux-sherpa-lined-hooded-utility-parka-jacket . Collar/lining close-up shows shell, facing, inner lining and shoulder seam meeting at the neckline. Reference photograph: https://www.shophearts.com/cdn/shop/products/IMG_0377_2b3fabe7-4d46-4e9c-be9d-dfa1e46e3c02.jpg?v=1572564130&width=1080 .
+- AL-1 hood shoulder assembly, side photograph from Standard & Strange: https://standardandstrange.com/cdn/shop/files/RMC-AL-1-HOOD_PARKA-Olive_ONBODY-28.jpg?v=1709342696&width=1280 . This is a hood/shoulder assembly, not a full coat; use only the nape-to-shoulder cloth direction as a construction reference.
+
+Next art revision: remove the closed heavy lower outline that makes the front/side hood read as a separate hat; integrate the lower hood sides with the coat opening and shoulder/nape using an overlapping cloth junction and coherent seam/fold directions. Preserve the requested small crown clearance, original face/hair placement and hood-down version. Do not treat additional global height stretching as a neckline fix. Photo references are for visual study only, not texture imports.
