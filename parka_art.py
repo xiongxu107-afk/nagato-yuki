@@ -129,7 +129,15 @@ def connected_back():
     image=Image.open(Path(__file__).parent/'art_sources/parka/back_connected.png').convert('RGBA')
     crop=image.getchannel('A').point(lambda a:255 if a>24 else 0).getbbox()
     image=image.crop(crop).resize((424,544),Image.Resampling.LANCZOS)
-    return image,(-110,-246,102,26)
+    # Raise only the crown; keep the nape, shoulders and coat hem fixed.
+    split = 272  # y=-110 in the original 2px/world-unit panel.
+    upper = image.crop((0, 0, image.width, split))
+    upper = upper.resize((image.width, split + 96), Image.Resampling.LANCZOS)
+    lower = image.crop((0, split, image.width, image.height))
+    result = Image.new("RGBA", (image.width, image.height + 96))
+    result.alpha_composite(upper)
+    result.alpha_composite(lower, (0, split + 96))
+    return result,(-110,-294,102,26)
 
 
 def sleeve_image(shoulder, elbow, wrist, has_cuff=True):
@@ -203,7 +211,7 @@ def hood(head, direction):
         # The rear shell is joined to the coat's torso symbol as one piece.
         return Image.new('RGBA',(1,1)),(0,0,1,1)
     w,h=head.size
-    pad,top,bottom=0,6,10
+    pad,top,bottom=0,(76 if view==0 else 64),10
     width,height=w+pad*2,h+top+bottom
     layer=hood_panel(view).resize((width,height),Image.Resampling.LANCZOS)
     if view!=2:
@@ -222,6 +230,16 @@ def hood(head, direction):
             mesh.append(((0,y,width,end),(left0,y,left1,end,right1,end,right0,y)))
         layer=layer.transform((width,height),Image.Transform.MESH,mesh,Image.Resampling.BICUBIC)
     out=Image.new('RGBA',(width,height))
+    # A narrow, dark lining behind the unchanged hair makes the crown clearance
+    # read as space inside a hood rather than a transparent hole to the world.
+    shell_alpha=np.asarray(layer.getchannel('A'))
+    lining=Image.new('RGBA',(width,height))
+    lining_pixels=np.asarray(lining).copy()
+    for row in range(min(height, top + 40)):
+        occupied=np.flatnonzero(shell_alpha[row]>32)
+        if occupied.size:
+            lining_pixels[row,occupied[0]:occupied[-1]+1]=(42,47,32,255)
+    out.alpha_composite(Image.fromarray(lining_pixels))
     if view!=2:
         out.alpha_composite(head,(pad,top))
         # Tuck rear hair into the fitted hood without changing the face.
