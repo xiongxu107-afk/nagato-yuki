@@ -107,6 +107,19 @@ local function common_postinit(inst)
     inst._nagato_holding_staff = net_bool(inst.GUID, "nagato.holding_staff")
     inst.UpdateCapeAppearance = UpdateCapeAppearance
     if not TheNet:IsDedicated() then
+        inst:DoPeriodicTask(2 * FRAMES, function(player)
+            local inventory = player.replica.inventory
+            local body = inventory ~= nil and inventory:GetEquippedItem(EQUIPSLOTS.BODY) or nil
+            if body ~= nil and body.prefab == GREEN_PARKA then
+                local hat = inventory:GetEquippedItem(EQUIPSLOTS.HEAD)
+                local base = hat ~= nil and hat.prefab == "nagato_parka_hood" and "torso_hood_up" or "torso"
+                local running = player.AnimState:IsCurrentAnimation("run_loop")
+                local symbol = running and base .. "_flutter_" .. (math.floor(GetTime() * 7) % 3 + 1) or base
+                player.AnimState:OverrideSymbol("torso", GREEN_PARKA, symbol)
+            end
+        end)
+    end
+    if not TheNet:IsDedicated() then
         -- The rendered facing depends on this viewer's camera.
         inst:DoPeriodicTask(2 * FRAMES, function(player)
             player:UpdateCapeAppearance(player.AnimState:GetCurrentFacing())
@@ -141,6 +154,7 @@ end
 
 local function SetThresholdSpace(inst, enabled)
     inst._threshold_active:set(enabled)
+    inst._nagato_threshold_warned = nil
     local modifiers = inst.components.combat.externaldamagemultipliers
     if enabled then
         modifiers:SetModifier(inst, THRESHOLD_DAMAGE / BASE_DAMAGE, THRESHOLD_SPACE)
@@ -199,6 +213,11 @@ end
 local function CheckThresholdOverload(inst)
     local sanity = inst.components.sanity
     local capacity = sanity.max - sanity.max * sanity:GetPenaltyPercent()
+    if inst._threshold_active:value() and sanity.current >= capacity * .85
+        and not inst._nagato_threshold_warned then
+        inst._nagato_threshold_warned = true
+        inst.components.talker:Say(GetString(inst, "ANNOUNCE_NAGATO_THRESHOLD_WARNING"))
+    end
     if inst._threshold_active:value() and inst._threshold_overload == nil and sanity.current >= capacity then
         -- Let the current sanity delta finish before changing its mode.
         inst._threshold_overload = inst:DoTaskInTime(0, function(player)
@@ -304,10 +323,33 @@ local function master_postinit(inst)
     inst.components.combat.damagemultiplier = BASE_DAMAGE
     inst:AddComponent("reader")
     inst:DoPeriodicTask(2 * FRAMES, UpdateSkirtFacing)
+    inst:DoPeriodicTask(3, function(player)
+        if player._threshold_active:value() and not player:HasTag("playerghost") then
+            local fx = SpawnPrefab("book_fx")
+            if fx ~= nil then
+                fx.Transform:SetPosition(player.Transform:GetWorldPosition())
+                fx.AnimState:SetMultColour(.65, .45, 1, .3)
+                fx.Transform:SetScale(.6, .6, .6)
+            end
+        end
+    end)
     inst.UseThresholdKey = UseThresholdKey
     inst.OnLoad = RestoreThresholdSpace
     inst:ListenForEvent("timerdone", OnThresholdTimerDone)
     inst:ListenForEvent("sanitydelta", CheckThresholdOverload)
+    local function WeatherLine(player, key)
+        if not player:HasTag("playerghost") and not player.components.health:IsDead()
+            and GetTime() > (player._nagato_weather_after or 0) then
+            player._nagato_weather_after = GetTime() + 120
+            player.components.talker:Say(GetString(player, key))
+        end
+    end
+    inst:WatchWorldState("issnowing", function(player, value)
+        if value then WeatherLine(player, "ANNOUNCE_NAGATO_SNOW") end
+    end)
+    inst:WatchWorldState("israining", function(player, value)
+        if value then WeatherLine(player, "ANNOUNCE_NAGATO_RAIN") end
+    end)
     inst:ListenForEvent("death", CancelThresholdSpace)
     inst:ListenForEvent("ms_becameghost", CancelThresholdSpace)
 end

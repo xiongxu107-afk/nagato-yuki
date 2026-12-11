@@ -341,6 +341,18 @@ def make_build(source,target,style="summer",only=None):
             frames.append(part)
         parts.extend(frames)
         table['torso_hood_up']=(symbol_hash('torso_hood_up'),frames)
+        # Small lower-edge deflections; upper vertices stay fixed at the collar.
+        for base in ('torso', 'torso_hood_up'):
+            for phase, shift in enumerate((-3, 0, 3), 1):
+                frames=[]
+                for original in table[base][1]:
+                    part=original.copy()
+                    part['hem_shift']=shift
+                    frames.append(part)
+                parts.extend(frames)
+                name=f'{base}_flutter_{phase}'
+                table[name]=(symbol_hash(name),frames)
+
     if style=='cloak_motion':
         torso_frames = table.pop('torso')[1]
         parts.clear()
@@ -491,8 +503,9 @@ def write_anim_build(target, table, parts, animation=None):
             build+=pack('<IIffffII',part['frame'],part['duration'],(l+r)/2,(t+b)/2,r-l,b-t,len(vb),6)
             a=(l,t,0,u1,v1,0)
             c=(r,t,0,u2,v1,0)
-            d=(l,b,0,u1,v2,0)
-            e=(r,b,0,u2,v2,0)
+            shift=part.get('hem_shift',0)
+            d=(l+shift,b,0,u1,v2,0)
+            e=(r+shift,b,0,u2,v2,0)
             vb.extend((a,c,d,c,e,d))
     build+=pack('<I',len(vb))+b''.join(pack('<6f',*v) for v in vb)
     build+=pack('<I',len(symbols))+b''.join(pack('<I',key)+string(sym) for sym,(key,_) in symbols)

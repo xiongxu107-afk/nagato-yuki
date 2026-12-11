@@ -72,6 +72,7 @@ local function RegisterAnchor(inst, id)
 end
 
 local function OnHammered(inst)
+    inst.components.container:DropEverything()
     inst.components.lootdropper:DropLoot(inst:GetPosition())
     local fx = SpawnPrefab("collapse_small")
     fx.Transform:SetPosition(inst.Transform:GetWorldPosition())
@@ -79,11 +80,28 @@ local function OnHammered(inst)
     inst:Remove()
 end
 
+-- Use the vanilla bookstation rules and tuning, without changing its prefab.
+local function RestoreBooks(inst)
+    local bonus = 1
+    local x, y, z = inst.Transform:GetWorldPosition()
+    for _, player in ipairs(FindPlayersInRange(x, y, z, TUNING.BOOKSTATION_BONUS_RANGE, true)) do
+        if player:HasTag("bookbuilder") then bonus = TUNING.BOOKSTATION_WICKER_BONUS break end
+    end
+    for _, book in pairs(inst.components.container.slots) do
+        if book:HasTag("book") and book.components.finiteuses ~= nil then
+            local uses = book.components.finiteuses
+            uses:SetPercent(math.min(1, uses:GetPercent() + TUNING.BOOKSTATION_RESTORE_AMOUNT * bonus))
+        end
+    end
+end
+
 local function BookcaseFn()
     local inst = CreateEntity()
     inst.entity:AddTransform()
     inst.entity:AddAnimState()
     inst.entity:AddNetwork()
+    inst.entity:AddSoundEmitter()
+    inst:AddTag("prototyper")
     inst:AddTag("structure")
     MakeObstaclePhysics(inst, .6)
     inst:SetDeploySmartRadius(.75)
@@ -98,6 +116,20 @@ local function BookcaseFn()
     end
 
     inst:AddComponent("inspectable")
+    inst:AddComponent("container")
+    inst.components.container:WidgetSetup("nagato_literature_bookcase")
+    inst.components.container.onopenfn = function(shelf)
+        shelf.SoundEmitter:PlaySound("dontstarve/wilson/chest_open")
+    end
+    inst.components.container.onclosefn = function(shelf)
+        shelf.SoundEmitter:PlaySound("dontstarve/wilson/chest_close")
+    end
+    inst.components.container.skipopensnd = true
+    inst.components.container.skipclosesnd = true
+    inst:AddComponent("prototyper")
+    inst.components.prototyper.trees = TUNING.PROTOTYPER_TREES.BOOKCRAFT
+    inst.RestoreBooks = RestoreBooks
+    inst:DoPeriodicTask(TUNING.BOOKSTATION_RESTORE_TIME, RestoreBooks)
     inst:AddComponent("lootdropper")
     inst.components.lootdropper:SetLoot({ "boards", "boards" })
     inst:AddComponent("workable")
@@ -118,14 +150,17 @@ local function BookcaseFn()
         end
     end
     inst.OnRemoveEntity = function(anchor)
+        anchor.components.container:DropEverything()
         RegisterAnchor(anchor, nil)
     end
     return inst
 end
 
+local shelf_assets = ItemAssets(BOOKCASE)
+table.insert(shelf_assets, Asset("ANIM", "anim/ui_bookstation_4x5.zip"))
 local bookmark_assets = ItemAssets(BOOKMARK)
 table.insert(bookmark_assets, Asset("ANIM", "anim/papyrus.zip"))
 return Prefab(BOOKMARK, BookmarkFn, bookmark_assets),
-    Prefab(BOOKCASE, BookcaseFn, ItemAssets(BOOKCASE), { "collapse_small" }),
+    Prefab(BOOKCASE, BookcaseFn, shelf_assets, { "collapse_small" }),
     MakePlacer(BOOKCASE .. "_placer", BOOKCASE, BOOKCASE, "idle",
         nil, nil, nil, nil, nil, nil, ScaleBookcase)

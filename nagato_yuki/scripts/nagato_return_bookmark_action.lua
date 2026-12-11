@@ -30,7 +30,7 @@ local function BindBookmark(act)
         return false
     end
     item:BindReturnAnchor(anchor)
-    doer.components.talker:Say("归还位置已记录。")
+    doer.components.talker:Say("记住了。")
     return true
 end
 
@@ -76,6 +76,9 @@ local function ReturnToBookcase(act)
     doer:SnapCamera()
     local arrival = G.SpawnPrefab("wortox_portal_jumpout_fx")
     arrival.Transform:SetPosition(destination:Get())
+    doer.components.talker:Say("回来了。")
+    local pages = G.SpawnPrefab("book_fx")
+    if pages ~= nil then pages.Transform:SetPosition(destination:Get()) end
     item:Remove()
     return true
 end
@@ -93,9 +96,9 @@ recall.actionmeter = true
 recall.invalid_hold_action = true
 
 local failures = {
-    UNBOUND = "需要先把书签绑定到文学部书柜。",
-    MISSING = "在这里找不到绑定的书柜。",
-    BLOCKED = "书柜旁没有可以落脚的位置。",
+    UNBOUND = "先留下坐标。",
+    MISSING = "坐标已丢失。",
+    BLOCKED = "那里无法到达。",
 }
 G.STRINGS.CHARACTERS.GENERIC.ACTIONFAIL.NAGATO_RETURN_BOOKMARK = failures
 G.STRINGS.CHARACTERS.NAGATO_YUKI.ACTIONFAIL.NAGATO_RETURN_BOOKMARK = failures
@@ -124,11 +127,22 @@ AddStategraphState("wilson", G.State {
     name = RETURN_STATE,
     onenter = function(inst)
         inst.sg:GoToState("dolongaction", HOLD_TIME)
+        inst.components.talker:Say("坐标确认。")
+        local progress = 0
+        local effect = inst:DoPeriodicTask(.7, function(player)
+            progress = progress + 1
+            local pages = G.SpawnPrefab("book_fx")
+            if pages ~= nil then
+                pages.Transform:SetPosition(player.Transform:GetWorldPosition())
+                pages.AnimState:SetMultColour(.65, .5, 1, .25 + progress * .15)
+            end
+        end)
         local function OnAttacked(player)
             player.sg:GoToState("idle")
         end
         local function StopWatching(player)
             if player.sg.currentstate.name ~= "dolongaction" then
+                effect:Cancel()
                 player:RemoveEventCallback("attacked", OnAttacked)
                 player:RemoveEventCallback("newstate", StopWatching)
             end

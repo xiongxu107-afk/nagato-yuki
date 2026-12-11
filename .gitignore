@@ -21,3 +21,6 @@ nagato_yuki/**/__pycache__/
 nagato_yuki/**/*.pyc
 nagato_yuki/**/.DS_Store
 nagato_yuki/**/Thumbs.db
+
+!/tests/
+!/tests/*.lua

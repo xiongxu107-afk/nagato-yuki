@@ -5,7 +5,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import numpy as np
 
 from build_guitar import CAPE_FRONT, FIRST_SLEEVE as GUITAR_SLEEVE, STRUM_FRAMES
-from build_jog import ARM_SKIN, CARRY, ELEMENT, FACINGS, HAND, HAND_DETAIL, LOWER_ARM, TORSO, UPPER_ARM, idle_templates
+from build_jog import FOOT, LEG, ARM_SKIN, CARRY, ELEMENT, FACINGS, HAND, HAND_DETAIL, LOWER_ARM, TORSO, UPPER_ARM, idle_templates
 from inspect_assets import WORK
 
 NAME = "nagato_read_book"
@@ -59,15 +59,34 @@ def write_read():
     hashes+=b"".join(pack("<2I",key,len(symbol))+symbol for key,symbol in symbols)
     chunks=[]
     count=0
-    for facing in FACINGS:
-        bank,box,elements=idle[facing]
-        chunks.append(pack("<I",len(NAME))+NAME.encode()+pack("<BIfI",facing,bank,6,len(BOOK_FRAMES)))
-        for index in range(len(BOOK_FRAMES)):
-            pose,_=read_pose(elements,facing,index)
-            ordered=sorted(pose,key=lambda element:element[-1])
-            chunks.append(pack("<4fII",*box,0,len(ordered))+b"".join(ELEMENT.pack(*el) for el in ordered))
-            count+=len(pose)
-    header=b"ANIM"+pack("<5I",4,count,len(BOOK_FRAMES)*len(FACINGS),0,len(FACINGS))
+    for name in (NAME, "nagato_sit_read"):
+        for facing in FACINGS:
+            bank,box,elements=idle[facing]
+            chunks.append(pack("<I",len(name))+name.encode()+pack("<BIfI",facing,bank,6,len(BOOK_FRAMES)))
+            for index in range(len(BOOK_FRAMES)):
+                pose,_=read_pose(elements,facing,index)
+                if name == "nagato_sit_read":
+                    seated=[]
+                    for key,num,layer,a,b,c,d,tx,ty,z in pose:
+                        if key == LEG:
+                            sign = 1 if tx > 0 else -1
+                            a = 1 if a > 0 else -1
+                            b = 0
+                            c = .85 if facing == 5 else sign * .65
+                            d = .32
+                            tx = 7 if facing == 5 else sign * 12
+                            ty = 5
+                        elif key == FOOT:
+                            tx = 34 if facing == 5 else (32 if tx > 0 else -32)
+                            ty = 21
+                        else:
+                            ty += 35
+                        seated.append((key,num,layer,a,b,c,d,tx,ty,z))
+                    pose=seated
+                ordered=sorted(pose,key=lambda element:element[-1])
+                chunks.append(pack("<4fII",*box,0,len(ordered))+b"".join(ELEMENT.pack(*el) for el in ordered))
+                count+=len(pose)
+    header=b"ANIM"+pack("<5I",4,count,2*len(BOOK_FRAMES)*len(FACINGS),0,2*len(FACINGS))
     with ZipFile(WORK/"nagato_yuki/anim/nagato_read_book.zip","w",ZIP_DEFLATED) as archive:
         archive.writestr("anim.bin",header+b"".join(chunks)+hashes)
 

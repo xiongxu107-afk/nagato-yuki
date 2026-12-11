@@ -40,6 +40,13 @@ STRINGS.NAMES.NAGATO_YUKI = "长门有希"
 STRINGS.SKIN_NAMES.nagato_yuki_none = "长门有希"
 STRINGS.SKIN_DESCRIPTIONS.nagato_yuki_none = "白色短袖、蓝灰水手领和酒红长领结。"
 
+local containers = GLOBAL.require("containers")
+containers.params.nagato_literature_bookcase = GLOBAL.deepcopy(containers.params.bookstation)
+containers.params.nagato_literature_bookcase.itemtestfn = function(container, item)
+    return item:HasTag("bookcabinet_item") or item:HasTag("book")
+        or item.prefab == "nagato_bookmark" or item.prefab == "nagato_return_bookmark"
+end
+
 local speech = GLOBAL.deepcopy(STRINGS.CHARACTERS.GENERIC)
 speech.ANNOUNCE_HUNGRY = "需要补给。"
 speech.ANNOUNCE_COLD = "体温低于正常范围。"
@@ -116,7 +123,7 @@ AddCharacterItem("nagato_guitar", "长门的电吉他", "GOD KNOWS", "北高祭.
 AddCharacterItem("nagato_bookmark", "书签", "好像并不普通", "上次读到了这里", {
     Ingredient("papyrus", 1), Ingredient("silk", 1),
 }, TECH.SCIENCE_ONE, "REFINE")
-AddCharacterItem("nagato_literature_bookcase", "文学部书柜", "归还书签的传送锚点", "书的顺序没有变。", {
+AddCharacterItem("nagato_literature_bookcase", "文学部书柜", "收藏书籍，留住归途", "书的顺序没有变。", {
     Ingredient("boards", 4), Ingredient("papyrus", 2), Ingredient("goldnugget", 2),
 }, TECH.SCIENCE_TWO, "STRUCTURES", "nagato_literature_bookcase_placer")
 AddCharacterItem("nagato_return_bookmark", "归还书签", "绑定书柜，捏住书签即可返回。只可使用一次。", "为归途留的一页。", {
@@ -158,6 +165,9 @@ modimport("scripts/nagato_idle_reading.lua")
 modimport("scripts/nagato_bookmark_hop.lua")
 modimport("scripts/nagato_return_bookmark_action.lua")
 modimport("scripts/nagato_parka_action.lua")
+modimport("scripts/nagato_library_reading.lua")
+modimport("scripts/nagato_speech.lua")
+modimport("scripts/nagato_threshold_hud.lua")
 modimport("scripts/nagato_flower_tea_books.lua")
 
 local THRESHOLD_RPC = "threshold_key"
